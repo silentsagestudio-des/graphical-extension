@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GraphiCal</title>
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="128x128" href="icons/icon128.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      background: #f5f0e8 no-repeat center center / cover;
+      font-family: 'DM Sans', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      position: relative;
+    }
+
+    /* ── Giant title — 50% width centered watermark ── */
+    .title-wrap {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1;
+      width: 50%;
+      pointer-events: none;
+    }
+
+    .title-svg {
+      width: 100%;
+      display: block;
+    }
+
+    /* ── Main layout ── */
+    .page {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      flex: 1;
+      padding: 52px 0 24px;
+      gap: 0;
+    }
+
+    /* ── Card — carousel only, no border ── */
+    .card {
+      background: #fff;
+      width: min(440px, 92vw);
+      box-shadow: 0 8px 48px rgba(0,0,0,0.14);
+      position: relative;
+      animation: riseIn 0.5s 0.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* ── Carousel ── */
+    .carousel-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1080 / 1350;
+      overflow: hidden;
+      background: #f0ebe2;
+    }
+
+    .slides-track {
+      display: flex;
+      height: 100%;
+      /* smooth interpolation */
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .slide {
+      min-width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slide img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .slide-placeholder {
+      width: 100%; height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #aaa;
+      font-size: 13px;
+    }
+
+    .spinner {
+      width: 28px; height: 28px;
+      border: 2px solid #ddd;
+      border-top-color: #111;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Arrows — outside the carousel, flanking it ── */
+    .carousel-outer {
+      position: relative;
+      width: min(440px, 92vw);
+      display: flex;
+      align-items: center;
+    }
+
+    .nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,255,255,0.92);
+      border: 1px solid #ccc;
+      color: #111;
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.25s, background 0.2s, transform 0.2s;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+
+    /* show on hover of the whole carousel-outer block */
+    .carousel-outer:hover .nav-btn { opacity: 1; }
+    .nav-btn:hover {
+      background: #fff;
+      transform: translateY(-50%) scale(1.08);
+    }
+    .nav-btn:disabled { opacity: 0 !important; pointer-events: none; }
+
+    /* push arrows just outside the card edges */
+    .nav-prev { left: -20px; }
+    .nav-next { right: -20px; }
+
+    /* ── Below-card controls ── */
+    .controls {
+      width: min(440px, 92vw);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 30px;
+      padding: 16px 0 0;
+      animation: riseIn 0.5s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    /* dots */
+    .dots {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: rgba(0,0,0,0.2);
+      cursor: pointer;
+      transition: background 0.25s, transform 0.25s;
+    }
+    .dot.active {
+      background: #111;
+      transform: scale(1.4);
+    }
+
+    /* IG button */
+    .ig-btn {
+      display: inline-flex;
+      align-items: center;
+      background: none;
+      color: #111;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      padding: 0;
+      transition: opacity 0.2s;
+      text-transform: uppercase;
+    }
+    .ig-btn:hover { opacity: 0.5; }
+
+    /* ── No data ── */
+    .no-data {
+      padding: 56px 24px;
+      text-align: center;
+      color: #999;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .no-data strong {
+      display: block;
+      font-family: 'Libre Baskerville', serif;
+      font-size: 20px;
+      color: #111;
+      margin-bottom: 8px;
+    }
+
+    /* ── Wallpaper credit ── */
+    .wallpaper-credit {
+      position: fixed;
+      bottom: 16px;
+      right: 20px;
+      z-index: 10;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      color: #fff;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(255,255,255,0.4);
+      opacity: 0.7;
+      transition: opacity 0.2s, text-decoration-color 0.2s;
+    }
+    .wallpaper-credit:hover {
+      opacity: 1;
+      text-decoration-color: rgba(255,255,255,1);
+    }
+
+    /* ── Date navigator ── */
+    .date-nav-wrap {
+      position: fixed;
+      bottom: 20px;
+      left: 28px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #dateNav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 420px;
+      overflow: visible;
+      scrollbar-width: none;
+    }
+    #dateNav::-webkit-scrollbar { display: none; }
+
+    .date-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.15);
+      background: rgba(255,255,255,0.7);
+      color: #555;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s;
+      flex-shrink: 0;
+      backdrop-filter: blur(4px);
+    }
+
+    .date-btn:hover {
+      background: rgba(255,255,255,0.95);
+      border-color: #111;
+      color: #111;
+      transform: scale(1.08);
+    }
+
+    .date-btn.is-today {
+      border-color: rgba(0,0,0,0.3);
+      color: #111;
+      font-weight: 600;
+    }
+
+    .date-btn.is-active {
+      background: #111;
+      border-color: #111;
+      color: #fff;
+    }
+
+    .date-btn.is-active:hover {
+      background: #333;
+    }
+
+    /* ── Calendar picker button ── */
+    #calBtn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.15);
+      background: rgba(255,255,255,0.7);
+      color: #555;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      backdrop-filter: blur(4px);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    #calBtn:hover { background: rgba(255,255,255,0.95); border-color: #111; color: #111; }
+
+    /* ── Calendar popup ── */
+    .cal-popup {
+      position: fixed;
+      bottom: 68px;
+      left: 28px;
+      z-index: 50;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(0,0,0,0.1);
+      border-radius: 12px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+      padding: 16px;
+      width: 260px;
+      display: none;
+      animation: popUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .cal-popup.open { display: block; }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .cal-month-label {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #111;
+      text-transform: uppercase;
+    }
+
+    .cal-nav {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #555;
+      padding: 4px 6px;
+      border-radius: 4px;
+      font-size: 14px;
+      transition: background 0.15s, color 0.15s;
+      display: flex;
+      align-items: center;
+    }
+    .cal-nav:hover { background: #f0f0f0; color: #111; }
+    .cal-nav:disabled { opacity: 0.25; pointer-events: none; }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+
+    .cal-day-name {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 10px;
+      font-weight: 500;
+      color: #aaa;
+      text-align: center;
+      padding: 2px 0 6px;
+      letter-spacing: 0.05em;
+    }
+
+    .cal-day {
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: none;
+      background: none;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      color: #333;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, color 0.15s;
+    }
+    .cal-day:hover { background: #f0f0f0; }
+    .cal-day.has-content { font-weight: 600; color: #111; }
+    .cal-day.has-content:hover { background: #eee; }
+    .cal-day.is-active { background: #111; color: #fff; }
+    .cal-day.is-active:hover { background: #333; }
+    .cal-day.is-today { box-shadow: inset 0 0 0 1.5px #111; }
+    .cal-day.empty { pointer-events: none; }
+    .cal-day:disabled { opacity: 0.25; pointer-events: none; }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Giant half-cropped title -->
+  <div class="title-wrap">
+    <svg class="title-svg" viewBox="0 0 543 89" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M40.2578 0C44.2673 0 47.8684 0.409284 51.0596 1.22754C54.2506 2.04577 56.951 3.02734 59.1602 4.17285C61.4512 5.23654 63.0874 6.30057 64.0693 7.36426V24.916H61.7373C60.7554 23.4432 59.3234 22.0112 57.4414 20.6201C55.5595 19.2292 53.3097 18.1239 50.6914 17.3057C48.1549 16.4056 45.2907 15.9561 42.0996 15.9561C37.0264 15.9561 32.648 17.02 28.9658 19.1475C25.3658 21.193 22.6251 24.3431 20.7432 28.5977C18.8612 32.7708 17.9199 38.008 17.9199 44.3086C17.9199 50.3637 18.7787 55.5597 20.4971 59.8965C22.2972 64.1514 24.8747 67.4247 28.2295 69.7158C31.5843 71.9251 35.5535 73.0293 40.1357 73.0293C42.0994 73.0293 43.777 72.8251 45.168 72.416C46.559 71.9251 47.623 71.3106 48.3594 70.5742V51.1816H27.4932V36.208H64.0693V78.5527C60.5509 82.0712 56.5001 84.6487 51.918 86.2852C47.4177 87.8398 42.508 88.6172 37.1895 88.6172C32.3618 88.6172 27.6976 87.7583 23.1973 86.04C18.7787 84.2399 14.8105 81.5388 11.292 77.9385C7.85543 74.3382 5.11396 69.7564 3.06836 64.1924C1.02272 58.6283 3.80062e-06 52.0002 0 44.3086C0 34.0805 1.80016 25.6935 5.40039 19.1475C9.08254 12.6014 13.9517 7.77343 20.0068 4.66406C26.1435 1.55487 32.8938 5.30459e-05 40.2578 0ZM405.519 0C410.101 0 413.865 0.490838 416.811 1.47266C419.838 2.37274 422.007 3.39546 423.316 4.54102V20.9883H420.984C419.839 19.7609 418.202 18.6155 416.074 17.5518C413.947 16.4881 411.328 15.9561 408.219 15.9561C403.964 15.9561 400.201 17.0605 396.928 19.2695C393.655 21.397 391.076 24.5888 389.194 28.8438C387.394 33.0168 386.494 38.1718 386.494 44.3086C386.494 50.4455 387.394 55.6416 389.194 59.8965C391.076 64.0696 393.655 67.2604 396.928 69.4697C400.201 71.597 403.964 72.6611 408.219 72.6611C411.328 72.6611 413.947 72.1291 416.074 71.0654C418.202 70.0017 419.839 68.8563 420.984 67.6289H423.316V84.0762C422.007 85.1399 419.838 86.1626 416.811 87.1445C413.865 88.1263 410.101 88.6172 405.519 88.6172C400.773 88.6171 396.191 87.7582 391.772 86.04C387.354 84.2399 383.385 81.5388 379.866 77.9385C376.43 74.2564 373.689 69.6332 371.644 64.0693C369.598 58.5052 368.575 51.9184 368.575 44.3086C368.575 36.6988 369.598 30.112 371.644 24.5479C373.689 18.9838 376.43 14.4011 379.866 10.8008C383.385 7.11863 387.354 4.41853 391.772 2.7002C396.191 0.900133 400.773 5.65747e-05 405.519 0ZM107.129 1.35059C112.038 1.35063 116.375 2.33217 120.139 4.2959C123.984 6.17789 127.012 9.08311 129.222 13.0107C131.431 16.8564 132.535 21.6839 132.535 27.4932C132.535 33.4664 131.308 38.4583 128.854 42.4678C126.481 46.3953 123.371 49.3821 119.525 51.4277C119.376 51.5056 119.224 51.5785 119.074 51.6533L132.535 84.4443V87.2666H114.615L103.046 54.373H93.1367V87.2666H75.708L75.9531 1.35059H107.129ZM182.804 1.47266L200.846 84.4443V87.2666H182.926L178.999 65.665H156.169L152.119 87.2666H134.322V84.4443L152.241 1.35059L182.804 1.47266ZM237.501 1.35059C242.738 1.35062 247.32 2.3322 251.247 4.2959C255.175 6.25971 258.244 9.3279 260.453 13.501C262.744 17.5923 263.89 22.9522 263.89 29.5801C263.89 36.1261 262.662 41.6088 260.207 46.0273C257.834 50.3638 254.643 53.6365 250.634 55.8457C246.706 57.9731 242.329 59.0371 237.501 59.0371H224.858V87.2666H207.675V1.35059H237.501ZM288.271 36.5762H312.696V1.35059H330.002V87.2666H312.696V52.041H288.271V87.2666H270.843V1.35059H288.271V36.5762ZM359.463 87.2666H342.28V1.35059H359.463V87.2666ZM476.585 1.47266L494.627 84.4443V87.2666H476.707L472.779 65.665H449.95L445.9 87.2666H428.103V84.4443L446.022 1.35059L476.585 1.47266ZM518.64 71.5566H542.083V87.2666H501.456V1.35059H518.64V71.5566ZM158.501 50.5684H176.544L170.529 17.6748H164.516L158.501 50.5684ZM452.282 50.5684H470.325L464.311 17.6748H458.297L452.282 50.5684ZM224.858 44.1855H235.169C237.378 44.1855 239.342 43.6133 241.061 42.4678C242.779 41.3223 244.087 39.7262 244.987 37.6807C245.887 35.6351 246.338 33.2214 246.338 30.4395C246.338 27.6574 245.887 25.2841 244.987 23.3203C244.087 21.2749 242.779 19.72 241.061 18.6562C239.342 17.5926 237.378 17.0606 235.169 17.0605H224.858V44.1855ZM93.1367 39.5215H105.042C107.006 39.5215 108.724 39.072 110.197 38.1719C111.67 37.2718 112.774 35.9624 113.511 34.2441C114.329 32.444 114.738 30.4388 114.738 28.2295C114.738 25.8567 114.329 23.8522 113.511 22.2158C112.774 20.4976 111.67 19.2294 110.197 18.4111C108.724 17.5111 107.006 17.0605 105.042 17.0605H93.1367V39.5215Z" fill="rgba(0,0,0,0.07)"/>
+    </svg>
+  </div>
+
+  <div class="page">
+
+    <!-- Arrows sit outside the card, carousel-outer wraps both -->
+    <div class="carousel-outer" id="carouselOuter">
+      <button class="nav-btn nav-prev" id="btnPrev" aria-label="Previous">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+
+      <div class="card">
+        <div class="carousel-wrap">
+          <div id="mainArea">
+            <div style="width:100%;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button class="nav-btn nav-next" id="btnNext" aria-label="Next">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <!-- Controls below card -->
+    <div class="controls" id="controls" style="display:none">
+      <div class="dots" id="dotsContainer"></div>
+      <a class="ig-btn" href="https://www.instagram.com/silentsagestudio/" target="_blank">
+        Follow on IG
+      </a>
+    </div>
+
+  </div>
+
+  <!-- Date navigator bottom left -->
+  <div class="date-nav-wrap">
+    <button id="calBtn" aria-label="Open calendar">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+    </button>
+    <div id="dateNav"></div>
+  </div>
+
+  <!-- Calendar popup -->
+  <div class="cal-popup" id="calPopup">
+    <div class="cal-header">
+      <button class="cal-nav" id="calPrev">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span class="cal-month-label" id="calMonthLabel"></span>
+      <button class="cal-nav" id="calNext">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+
+  <script src="newtab.js"></script>
+</body>
+</html>
