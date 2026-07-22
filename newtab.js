@@ -85,6 +85,7 @@ function updateSlideUI() {
   if (btnNext) btnNext.disabled = current === slides.length - 1;
   document.querySelectorAll('.dot').forEach((d, i) => {
     d.classList.toggle('active', i === current);
+    d.setAttribute('aria-current', i === current);
   });
 }
 
@@ -112,7 +113,7 @@ function renderCarousel(imageUrls) {
   mainArea.innerHTML = `<div class="slides-track" id="slidesTrack">${slidesHTML}</div>`;
 
   dotsContainer.innerHTML = imageUrls.map((_, i) =>
-    `<div class="dot ${i===0?'active':''}" data-idx="${i}"></div>`
+    `<button type="button" class="dot ${i===0?'active':''}" data-idx="${i}" aria-label="Go to slide ${i + 1} of ${imageUrls.length}" aria-current="${i===0}"></button>`
   ).join('');
 
   controls.style.display = 'flex';
@@ -125,7 +126,7 @@ function renderCarousel(imageUrls) {
     const img = new Image();
     img.onload = () => {
       const ph = document.getElementById(`placeholder-${i}`);
-      if (ph) ph.outerHTML = `<img src="${url}" alt="Slide ${i+1}" />`;
+      if (ph) ph.outerHTML = `<img src="${url}" alt="Historical graphic ${i + 1} of ${imageUrls.length} for ${activeDate}" />`;
       resolve();
     };
     img.onerror = () => {
@@ -203,10 +204,12 @@ function buildDateNav(rows, today) {
   const visible = dates.slice(-7);
 
   nav.innerHTML = visible.map(d => {
-    const day = String(new Date(...d.split('-').map((v,i) => i===1 ? v-1 : +v)).getDate()).padStart(2, '0');
+    const dateObj = new Date(...d.split('-').map((v,i) => i===1 ? v-1 : +v));
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    const fullLabel = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     const isToday   = d === today;
     const isActive  = d === activeDate;
-    return `<button class="date-btn ${isToday ? 'is-today' : ''} ${isActive ? 'is-active' : ''}" data-date="${d}">${day}</button>`;
+    return `<button type="button" class="date-btn ${isToday ? 'is-today' : ''} ${isActive ? 'is-active' : ''}" data-date="${d}" aria-label="${fullLabel}${isToday ? ' (today)' : ''}" aria-current="${isActive}">${day}</button>`;
   }).join('');
 
   // Scroll active date into view
@@ -227,7 +230,9 @@ function loadDate(date, rows) {
 
   // Update active state on buttons
   document.querySelectorAll('.date-btn').forEach(b => {
-    b.classList.toggle('is-active', b.dataset.date === date);
+    const isActive = b.dataset.date === date;
+    b.classList.toggle('is-active', isActive);
+    b.setAttribute('aria-current', isActive);
   });
 
   const row = rows.find(r => r[0] === date);
@@ -297,7 +302,10 @@ function buildCalendar(rows, today) {
       if (isActive)    cls += ' is-active';
       if (isToday)     cls += ' is-today';
 
-      html += `<button class="${cls}" data-date="${dateStr}" ${(!hasContent || isFuture) ? 'disabled' : ''}>${d}</button>`;
+      const cellDate = new Date(calYear, calMonth, d);
+      const fullLabel = cellDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      const status = !hasContent ? ' (no entry)' : isToday ? ' (today)' : '';
+      html += `<button type="button" class="${cls}" data-date="${dateStr}" aria-label="${fullLabel}${status}" aria-current="${isActive}" ${(!hasContent || isFuture) ? 'disabled' : ''}>${d}</button>`;
     }
 
     grid.innerHTML = html;
